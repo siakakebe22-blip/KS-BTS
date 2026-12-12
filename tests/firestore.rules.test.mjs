@@ -92,3 +92,42 @@ test("les collections métier restent inaccessibles sans connexion", async () =>
   const db = env.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(db, "companies/ks-btp/materials/mat-1")));
 });
+
+test("un administrateur inactif ne peut pas gérer les profils", async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "users/inactive-admin"), {
+      displayName: "Admin inactif",
+      email: "inactive@example.test",
+      role: "admin",
+      active: false
+    });
+  });
+  const db = env.authenticatedContext("inactive-admin").firestore();
+  await assertFails(setDoc(doc(db, "users/new-member"), {
+    displayName: "Nouveau membre",
+    email: "new@example.test",
+    role: "storekeeper",
+    active: true
+  }));
+});
+
+test("un membre ne peut pas créer un autre profil", async () => {
+  const db = env.authenticatedContext("member-1").firestore();
+  await assertFails(setDoc(doc(db, "users/new-member"), {
+    displayName: "Nouveau membre",
+    email: "new@example.test",
+    role: "storekeeper",
+    active: true
+  }));
+});
+
+test("un administrateur ne peut pas supprimer son propre profil", async () => {
+  const db = env.authenticatedContext("admin-1").firestore();
+  const { deleteDoc } = await import("firebase/firestore");
+  await assertFails(deleteDoc(doc(db, "users/admin-1")));
+});
+
+test("un compte non connecté ne peut pas lire un profil", async () => {
+  const db = env.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(db, "users/member-1")));
+});
