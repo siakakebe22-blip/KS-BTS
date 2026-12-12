@@ -28,6 +28,7 @@
         <button class="nav-link active" data-page="dashboard">▦ <span>Tableau de bord</span></button>
         <button class="nav-link" data-page="materials">▤ <span>Matériels</span></button>
         <button class="nav-link" data-page="sites">⌂ <span>Chantiers</span></button>
+        <button class="nav-link" data-page="suppliers">♧ <span>Fournisseurs</span></button>
         <button class="nav-link" data-page="movements">⇄ <span>Mouvements</span></button>
         <button class="nav-link" data-page="documents">▣ <span>Bons de stock</span></button>
         <button class="nav-link" data-page="maintenance">🔧 <span>Maintenance</span></button>
@@ -102,6 +103,23 @@
       <label>Responsable / bénéficiaire<input id="voucherRecipient" maxlength="100" placeholder="Nom du responsable"></label>
       <label>Observation<textarea id="voucherNote" rows="3" maxlength="500" placeholder="Détail ou motif du mouvement"></textarea></label>
       <div class="dialog-actions"><button type="button" class="button secondary" id="cancelVoucher">Annuler</button><button type="submit" class="button primary">Valider et imprimer le bon</button></div>
+    </form>
+  </dialog>
+  <dialog id="supplierDialog" class="dialog">
+    <form id="supplierForm">
+      <div class="dialog-heading"><div><p class="eyebrow">PARTENAIRE COMMERCIAL</p><h2 id="supplierDialogTitle">Ajouter un fournisseur</h2></div><button type="button" class="icon-button" id="closeSupplier" aria-label="Fermer">×</button></div>
+      <input type="hidden" id="supplierId">
+      <label>Raison sociale / nom du fournisseur<input id="supplierName" maxlength="140" required placeholder="Nom de l'entreprise"></label>
+      <div class="form-grid">
+        <label>Personne à contacter<input id="supplierContact" maxlength="100" placeholder="Nom du contact"></label>
+        <label>Téléphone<input id="supplierPhone" maxlength="40" placeholder="+224 ..."></label>
+        <label>E-mail<input id="supplierEmail" type="email" maxlength="120" placeholder="contact@fournisseur.com"></label>
+        <label>NIF / identifiant fiscal<input id="supplierTaxId" maxlength="80"></label>
+        <label>Conditions de paiement<input id="supplierTerms" maxlength="120" placeholder="Comptant, 30 jours..."></label>
+        <label>Statut<select id="supplierStatus"><option>Actif</option><option>Inactif</option></select></label>
+      </div>
+      <label>Adresse / localisation<textarea id="supplierAddress" rows="2" maxlength="250"></textarea></label>
+      <div class="dialog-actions"><button type="button" class="button secondary" id="cancelSupplier">Annuler</button><button type="submit" class="button primary">Enregistrer le fournisseur</button></div>
     </form>
   </dialog>
   <dialog id="physicalCountDialog" class="dialog">
