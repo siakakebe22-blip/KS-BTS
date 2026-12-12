@@ -44,6 +44,25 @@ service cloud.firestore {
         && data.siteIds is list;
     }
 
+    // Portée chantier préparée pour les futures règles dédiées.
+    // Les rôles globaux ont une portée de consultation transversale ;
+    // les autres membres doivent être explicitement affectés au chantier.
+    function hasSiteAccess(companyId, siteId) {
+      return siteId is string
+        && isCompanyMember(companyId)
+        && (
+          get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role
+            in ["admin", "director", "finance_manager"]
+          || get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.siteIds.hasAny([siteId])
+        );
+    }
+
+    function isAssignedToSite(companyId, siteId) {
+      return siteId is string
+        && isCompanyMember(companyId)
+        && get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.siteIds.hasAny([siteId]);
+    }
+
     // Les appartenances sont provisionnées initialement par un processus de confiance.
     // Un membre actif lit sa propre affectation ; seul l'administrateur de l'entreprise
     // peut consulter et gérer les autres membres.
