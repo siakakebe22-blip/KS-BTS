@@ -35,3 +35,6 @@ jobs:
 
       - name: Exécuter les tests dans l'émulateur local
         run: npm run test:rules
+
+      - name: Vérifier les sauvegardes locales sans modification
+        run: npm run test:local-data
