@@ -182,3 +182,66 @@ test("un administrateur d'entreprise ne peut pas créer une affectation avec sit
     uid: "member-3", role: "site_manager", active: true, siteIds: "site-a"
   }));
 });
+
+test("un membre affecté peut consulter son chantier", async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "companies/ks-btp/sites/site-a"), {
+      companyId: "ks-btp", name: "Chantier A", status: "active"
+    });
+  });
+  const db = env.authenticatedContext("member-1").firestore();
+  await assertSucceeds(getDoc(doc(db, "companies/ks-btp/sites/site-a")));
+});
+
+test("un membre non affecté ne peut pas consulter un chantier", async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "companies/ks-btp/sites/site-b"), {
+      companyId: "ks-btp", name: "Chantier B", status: "active"
+    });
+  });
+  const db = env.authenticatedContext("member-1").firestore();
+  await assertFails(getDoc(doc(db, "companies/ks-btp/sites/site-b")));
+});
+
+test("un directeur actif peut consulter le référentiel des chantiers", async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users/director-1"), {
+      displayName: "Directeur test", email: "director@example.test",
+      role: "director", active: true
+    });
+    await setDoc(doc(db, "companies/ks-btp/members/director-1"), {
+      uid: "director-1", role: "director", active: true, siteIds: []
+    });
+    await setDoc(doc(db, "companies/ks-btp/sites/site-b"), {
+      companyId: "ks-btp", name: "Chantier B", status: "active"
+    });
+  });
+  const db = env.authenticatedContext("director-1").firestore();
+  await assertSucceeds(getDoc(doc(db, "companies/ks-btp/sites/site-b")));
+});
+
+test("l'administrateur peut créer un chantier avec des données valides", async () => {
+  const db = env.authenticatedContext("admin-1").firestore();
+  await assertSucceeds(setDoc(doc(db, "companies/ks-btp/sites/site-new"), {
+    companyId: "ks-btp", name: "Nouveau chantier", status: "active"
+  }));
+});
+
+test("un membre non administrateur ne peut pas créer un chantier", async () => {
+  const db = env.authenticatedContext("member-1").firestore();
+  await assertFails(setDoc(doc(db, "companies/ks-btp/sites/site-new"), {
+    companyId: "ks-btp", name: "Nouveau chantier", status: "active"
+  }));
+});
+
+test("la suppression d'un chantier est interdite même à l'administrateur", async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "companies/ks-btp/sites/site-a"), {
+      companyId: "ks-btp", name: "Chantier A", status: "active"
+    });
+  });
+  const db = env.authenticatedContext("admin-1").firestore();
+  const { deleteDoc } = await import("firebase/firestore");
+  await assertFails(deleteDoc(doc(db, "companies/ks-btp/sites/site-a")));
+});
