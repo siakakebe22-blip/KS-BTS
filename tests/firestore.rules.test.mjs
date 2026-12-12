@@ -244,3 +244,29 @@ test("la suppression d'un chantier est interdite même à l'administrateur", asy
   const { deleteDoc } = await import("firebase/firestore");
   await assertFails(deleteDoc(doc(db, "companies/ks-btp/sites/site-a")));
 });
+
+test("même un administrateur ne peut pas écrire directement un mouvement de stock", async () => {
+  const db = env.authenticatedContext("admin-1").firestore();
+  await assertFails(setDoc(doc(db, "companies/ks-btp/movements/movement-admin"), {
+    companyId: "ks-btp", siteId: "site-a", type: "consommation", quantity: 1
+  }));
+});
+
+test("un magasinier ne peut pas écrire directement un mouvement dans Firestore", async () => {
+  const db = env.authenticatedContext("member-1").firestore();
+  await assertFails(setDoc(doc(db, "companies/ks-btp/movements/movement-storekeeper"), {
+    companyId: "ks-btp", siteId: "site-a", type: "transfert_sortant", quantity: 1
+  }));
+});
+
+test("un chef de chantier affecté ne peut pas écrire directement un mouvement dans Firestore", async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "companies/ks-btp/members/site-manager-1"), {
+      uid: "site-manager-1", role: "site_manager", active: true, siteIds: ["site-a"]
+    });
+  });
+  const db = env.authenticatedContext("site-manager-1").firestore();
+  await assertFails(setDoc(doc(db, "companies/ks-btp/movements/movement-site-manager"), {
+    companyId: "ks-btp", siteId: "site-a", type: "consommation", quantity: 1
+  }));
+});
