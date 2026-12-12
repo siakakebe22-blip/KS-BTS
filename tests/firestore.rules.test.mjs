@@ -32,6 +32,12 @@ beforeEach(async () => {
       role: "storekeeper",
       active: true
     });
+    await setDoc(doc(db, "companies/ks-btp/members/admin-1"), {
+      uid: "admin-1", role: "admin", active: true, siteIds: []
+    });
+    await setDoc(doc(db, "companies/ks-btp/members/member-1"), {
+      uid: "member-1", role: "storekeeper", active: true, siteIds: ["site-a"]
+    });
   });
 });
 
@@ -130,4 +136,29 @@ test("un administrateur ne peut pas supprimer son propre profil", async () => {
 test("un compte non connecté ne peut pas lire un profil", async () => {
   const db = env.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(db, "users/member-1")));
+});
+
+
+test("un membre actif peut lire sa propre appartenance à l'entreprise", async () => {
+  const db = env.authenticatedContext("member-1").firestore();
+  await assertSucceeds(getDoc(doc(db, "companies/ks-btp/members/member-1")));
+});
+
+test("un membre ne peut pas lire l'affectation d'un collègue", async () => {
+  const db = env.authenticatedContext("member-1").firestore();
+  await assertFails(getDoc(doc(db, "companies/ks-btp/members/admin-1")));
+});
+
+test("un administrateur de l'entreprise peut créer une affectation valide", async () => {
+  const db = env.authenticatedContext("admin-1").firestore();
+  await assertSucceeds(setDoc(doc(db, "companies/ks-btp/members/member-2"), {
+    uid: "member-2", role: "site_manager", active: true, siteIds: ["site-a"]
+  }));
+});
+
+test("un magasinier ne peut pas modifier les affectations des membres", async () => {
+  const db = env.authenticatedContext("member-1").firestore();
+  await assertFails(updateDoc(doc(db, "companies/ks-btp/members/member-1"), {
+    siteIds: ["site-b"]
+  }));
 });
