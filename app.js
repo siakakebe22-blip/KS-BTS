@@ -15,7 +15,7 @@ function stockAt(item,location){return Number(item.balances?.[location]||0)}
 function averageCost(item){return Number(item.cump??item.averageCost??0)}
 function stockValue(item,location){return stockAt(item,location)*averageCost(item)}
 function totalStockValue(){return db.materials.reduce((sum,m)=>sum+m.quantity*averageCost(m),0)}
-function receiveAtCump(item,quantity,unitPrice){const oldQty=Number(item.quantity)||0,oldCost=averageCost(item);if(unitPrice>0)item.cump=oldQty+quantity>0?((oldQty*oldCost)+(quantity*unitPrice))/(oldQty+quantity):unitPrice;item.valuationUpdatedAt=new Date().toISOString();item.quantity=oldQty+quantity;return {previousAverage:oldCost,newAverage:averageCost(item),value:quantity*unitPrice}}
+function receiveAtCump(item,quantity,unitPrice){const oldQty=Number(item.quantity)||0,oldCost=averageCost(item);if(oldQty===0)item.cump=unitPrice;else if(oldCost>0)item.cump=((oldQty*oldCost)+(quantity*unitPrice))/(oldQty+quantity);else item.cump=0;item.valuationStatus=averageCost(item)>0?"valorisé":"coût initial à renseigner";item.valuationUpdatedAt=new Date().toISOString();item.quantity=oldQty+quantity;return {previousAverage:oldCost,newAverage:averageCost(item),value:quantity*unitPrice,fullyValued:averageCost(item)>0}}
 function setStock(item,location,quantity){item.balances=item.balances||{central:Number(item.quantity)||0};item.balances[location]=Math.max(0,Number(quantity)||0);item.quantity=Object.values(item.balances).reduce((n,v)=>n+(Number(v)||0),0)}
 function totalStock(){return db.materials.reduce((s,m)=>s+Number(m.quantity||0),0)}
 function locationName(key){return key==="central"?"Magasin central":(db.sites.find(s=>s.id===key)?.name||key)}
@@ -92,7 +92,7 @@ function submitVoucher(e){
       db.materials.push(m);
     }
     destination=$("#receiptLocation").value||"central";
-    const unitPrice=Number($("#purchaseUnitPrice").value||0);
+    const unitPrice=Number($("#purchaseUnitPrice").value||0);if(!Number.isFinite(unitPrice)||unitPrice<=0){alert("Le prix d’achat unitaire doit être renseigné pour calculer le CUMP.");return}
     purchase={id:id(),date:$("#purchaseDate").value||new Date().toISOString().slice(0,10),supplier:$("#purchaseSupplier").value.trim(),invoice:$("#purchaseInvoice").value.trim(),quantity,unitPrice,total:quantity*unitPrice,currency:db.currency,storage:locationName(destination)};
     destinationBefore=stockAt(m,destination);const valuation=receiveAtCump(m,quantity,unitPrice);setStock(m,destination,destinationBefore+quantity);destinationAfter=stockAt(m,destination);purchase.previousCump=valuation.previousAverage;purchase.newCump=valuation.newAverage;purchase.stockValueAdded=valuation.value;
     m.location=destination;m.purchaseHistory=m.purchaseHistory||[];m.purchaseHistory.push(purchase);
