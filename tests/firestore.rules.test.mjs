@@ -1,0 +1,94 @@
+import { readFile } from "node:fs/promises";
+import test, { before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import {
+  initializeTestEnvironment,
+  assertSucceeds,
+  assertFails
+} from "@firebase/rules-unit-testing";
+import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+
+const projectId = "demo-ks-btp";
+let env;
+
+before(async () => {
+  const rules = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
+  env = await initializeTestEnvironment({ projectId, firestore: { rules } });
+});
+
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users/admin-1"), {
+      displayName: "Administrateur test",
+      email: "admin@example.test",
+      role: "admin",
+      active: true
+    });
+    await setDoc(doc(db, "users/member-1"), {
+      displayName: "Magasinier test",
+      email: "magasinier@example.test",
+      role: "storekeeper",
+      active: true
+    });
+  });
+});
+
+after(async () => {
+  await env.cleanup();
+});
+
+test("un utilisateur connecté peut lire son propre profil", async () => {
+  const db = env.authenticatedContext("member-1").firestore();
+  await assertSucceeds(getDoc(doc(db, "users/member-1")));
+});
+
+test("un utilisateur ne peut pas lire le profil d'un autre membre", async () => {
+  const db = env.authenticatedContext("member-1").firestore();
+  await assertFails(getDoc(doc(db, "users/admin-1")));
+});
+
+test("un administrateur actif peut lire les profils", async () => {
+  const db = env.authenticatedContext("admin-1").firestore();
+  await assertSucceeds(getDoc(doc(db, "users/member-1")));
+});
+
+test("un membre non administrateur ne peut pas modifier un profil", async () => {
+  const db = env.authenticatedContext("member-1").firestore();
+  await assertFails(updateDoc(doc(db, "users/member-1"), { displayName: "Nom modifié" }));
+});
+
+test("un administrateur peut créer un profil avec un rôle autorisé", async () => {
+  const db = env.authenticatedContext("admin-1").firestore();
+  await assertSucceeds(setDoc(doc(db, "users/member-2"), {
+    displayName: "Chef de chantier",
+    email: "chef@example.test",
+    role: "site_manager",
+    active: true
+  }));
+});
+
+test("un administrateur ne peut pas créer un profil avec un rôle inconnu", async () => {
+  const db = env.authenticatedContext("admin-1").firestore();
+  await assertFails(setDoc(doc(db, "users/member-3"), {
+    displayName: "Compte invalide",
+    email: "invalide@example.test",
+    role: "superuser",
+    active: true
+  }));
+});
+
+test("les collections métier restent inaccessibles aux comptes connectés", async () => {
+  const db = env.authenticatedContext("admin-1").firestore();
+  await assertFails(getDoc(doc(db, "companies/ks-btp/materials/mat-1")));
+  await assertFails(setDoc(doc(db, "companies/ks-btp/materials/mat-1"), {
+    companyId: "ks-btp",
+    name: "Matériel test"
+  }));
+});
+
+test("les collections métier restent inaccessibles sans connexion", async () => {
+  const db = env.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(db, "companies/ks-btp/materials/mat-1")));
+});
