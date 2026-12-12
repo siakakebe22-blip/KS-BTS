@@ -75,6 +75,22 @@ service cloud.firestore {
       allow delete: if isCompanyAdmin(companyId) && memberId != request.auth.uid;
     }
 
+    function validSite(data, companyId) {
+      return data.companyId == companyId
+        && data.name is string
+        && data.name.size() > 0
+        && data.status in ["active", "closed"];
+    }
+
+    // Première collection métier ouverte de façon contrôlée : référentiel des chantiers.
+    // Lecture limitée aux membres autorisés ; création/modification réservée à l'admin.
+    match /companies/{companyId}/sites/{siteId} {
+      allow get, list: if hasSiteAccess(companyId, siteId);
+      allow create, update: if isCompanyAdmin(companyId)
+        && validSite(request.resource.data, companyId);
+      allow delete: if false;
+    }
+
     // Toutes les autres collections métier restent fermées jusqu'aux règles dédiées.
     match /{document=**} {
       allow read, write: if false;
