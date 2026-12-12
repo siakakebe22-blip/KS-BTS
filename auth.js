@@ -9,7 +9,8 @@
   const button = $("#loginButton");
   const roleNames = {
     admin: "Administrateur",
-    director: "Chef / Directeur",
+    director: "Directeur",
+    finance_manager: "Responsable financier",
     storekeeper: "Magasinier",
     site_manager: "Chef de chantier"
   };

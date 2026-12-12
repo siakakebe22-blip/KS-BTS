@@ -10,16 +10,88 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin"
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
     }
+    function validRole(role) {
+      return role in ["admin", "director", "finance_manager", "storekeeper", "site_manager"];
+    }
+    function validUserProfile(data) {
+      return data.displayName is string
+        && data.email is string
+        && validRole(data.role)
+        && data.active is bool;
+    }
 
     // Profils : chaque membre lit son propre profil ; seul l'administrateur
     // peut gérer les profils des autres utilisateurs.
     match /users/{userId} {
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && validUserProfile(request.resource.data);
+      allow delete: if isAdmin() && userId != request.auth.uid;
     }
 
-    // Les collections métier restent fermées jusqu'à la mise en place
-    // des règles par rôle et par chantier dans la prochaine phase.
+    function isCompanyMember(companyId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.active == true;
+    }
+    function isCompanyAdmin(companyId) {
+      return isCompanyMember(companyId)
+        && get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role == "admin";
+    }
+    function validMember(data, userId) {
+      return data.uid == userId
+        && validRole(data.role)
+        && data.active is bool
+        && data.siteIds is list;
+    }
+
+    // Portée chantier préparée pour les futures règles dédiées.
+    // Les rôles globaux ont une portée de consultation transversale ;
+    // les autres membres doivent être explicitement affectés au chantier.
+    function hasSiteAccess(companyId, siteId) {
+      return siteId is string
+        && isCompanyMember(companyId)
+        && (
+          get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role
+            in ["admin", "director", "finance_manager"]
+          || get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.siteIds.hasAny([siteId])
+        );
+    }
+
+    function isAssignedToSite(companyId, siteId) {
+      return siteId is string
+        && isCompanyMember(companyId)
+        && get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.siteIds.hasAny([siteId]);
+    }
+
+    // Les appartenances sont provisionnées initialement par un processus de confiance.
+    // Un membre actif lit sa propre affectation ; seul l'administrateur de l'entreprise
+    // peut consulter et gérer les autres membres.
+    match /companies/{companyId}/members/{memberId} {
+      allow read: if signedIn()
+        && ((request.auth.uid == memberId && isCompanyMember(companyId))
+          || isCompanyAdmin(companyId));
+      allow create, update: if isCompanyAdmin(companyId)
+        && validMember(request.resource.data, memberId);
+      allow delete: if isCompanyAdmin(companyId) && memberId != request.auth.uid;
+    }
+
+    function validSite(data, companyId) {
+      return data.companyId == companyId
+        && data.name is string
+        && data.name.size() > 0
+        && data.status in ["active", "closed"];
+    }
+
+    // Première collection métier ouverte de façon contrôlée : référentiel des chantiers.
+    // Lecture limitée aux membres autorisés ; création/modification réservée à l'admin.
+    match /companies/{companyId}/sites/{siteId} {
+      allow get, list: if hasSiteAccess(companyId, siteId);
+      allow create, update: if isCompanyAdmin(companyId)
+        && validSite(request.resource.data, companyId);
+      allow delete: if false;
+    }
+
+    // Toutes les autres collections métier restent fermées jusqu'aux règles dédiées.
     match /{document=**} {
       allow read, write: if false;
     }
