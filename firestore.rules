@@ -10,12 +10,22 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin"
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
     }
+    function validRole(role) {
+      return role in ["admin", "director", "finance_manager", "storekeeper", "site_manager"];
+    }
+    function validUserProfile(data) {
+      return data.displayName is string
+        && data.email is string
+        && validRole(data.role)
+        && data.active is bool;
+    }
 
     // Profils : chaque membre lit son propre profil ; seul l'administrateur
     // peut gérer les profils des autres utilisateurs.
     match /users/{userId} {
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && validUserProfile(request.resource.data);
+      allow delete: if isAdmin() && userId != request.auth.uid;
     }
 
     // Les collections métier restent fermées jusqu'à la mise en place
