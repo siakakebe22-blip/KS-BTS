@@ -162,3 +162,23 @@ test("un magasinier ne peut pas modifier les affectations des membres", async ()
     siteIds: ["site-b"]
   }));
 });
+
+test("un membre ne peut pas lire les données d'un chantier même s'il y est affecté tant que les règles métier ne sont pas ouvertes", async () => {
+  const db = env.authenticatedContext("member-1").firestore();
+  await assertFails(getDoc(doc(db, "companies/ks-btp/sites/site-a")));
+  await assertFails(getDoc(doc(db, "companies/ks-btp/movements/movement-1")));
+});
+
+test("un membre ne peut pas écrire dans les données d'un chantier tant que les règles métier ne sont pas ouvertes", async () => {
+  const db = env.authenticatedContext("member-1").firestore();
+  await assertFails(setDoc(doc(db, "companies/ks-btp/sites/site-a"), {
+    companyId: "ks-btp", name: "Chantier A"
+  }));
+});
+
+test("un administrateur d'entreprise ne peut pas créer une affectation avec siteIds invalide", async () => {
+  const db = env.authenticatedContext("admin-1").firestore();
+  await assertFails(setDoc(doc(db, "companies/ks-btp/members/member-3"), {
+    uid: "member-3", role: "site_manager", active: true, siteIds: "site-a"
+  }));
+});
