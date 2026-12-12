@@ -14,6 +14,8 @@ function id(){return "K"+Date.now().toString(36).toUpperCase()+Math.random().toS
 function stockAt(item,location){return Number(item.balances?.[location]||0)}
 function setStock(item,location,quantity){item.balances=item.balances||{central:Number(item.quantity)||0};item.balances[location]=Math.max(0,Number(quantity)||0);item.quantity=Object.values(item.balances).reduce((n,v)=>n+(Number(v)||0),0)}
 function totalStock(){return db.materials.reduce((s,m)=>s+Number(m.quantity||0),0)}
+function locationName(key){return key==="central"?"Magasin central":(db.sites.find(s=>s.id===key)?.name||key)}
+function locationOptions(){return '<option value="central">Magasin central</option>'+db.sites.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join("")}
 function go(page){currentPage=page;document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$("#pageTitle").textContent=({dashboard:"Tableau de bord",materials:"Gestion des matériels",sites:"Gestion des chantiers",movements:"Mouvements de stock",maintenance:"Maintenance",reports:"Rapports",settings:"Paramètres",documents:"Bons de stock",users:"Gestion des utilisateurs"})[page];render();$("#sidebar").classList.remove("open")}
 function render(){const target=$("#pageContent");({dashboard:dashboard,materials:materialsPage,sites:sitesPage,movements:movementsPage,documents:documentsPage,maintenance:maintenancePage,reports:reportsPage,settings:settingsPage,users:usersPage}[currentPage]||dashboard)(target)}
 function dashboard(el){const low=db.materials.filter(m=>Number(m.quantity)<=Number(m.threshold||db.threshold));el.innerHTML=`<div class="welcome"><div><h2>Bienvenue dans KS BTP</h2><p>Suivez vos matériels du magasin central jusqu'aux chantiers.</p></div><div class="quick-actions"><button class="button primary" data-action="add-material">＋ Nouveau matériel</button><button class="button secondary" data-action="open-voucher" data-type="Sortie">Bon de sortie</button><button class="button secondary" data-action="open-voucher" data-type="Réception">Bon de réception</button><button class="button secondary" data-action="open-voucher" data-type="Retour">Bon de retour</button></div></div><div class="stats-grid"><article class="stat-card"><div class="stat-label">Matériels référencés</div><div class="stat-value">${db.materials.length}</div><div class="stat-note">Articles dans l'inventaire</div></article><article class="stat-card"><div class="stat-label">Stock total</div><div class="stat-value">${totalStock().toLocaleString("fr-FR")}</div><div class="stat-note">Quantités enregistrées</div></article><article class="stat-card"><div class="stat-label">Chantiers actifs</div><div class="stat-value">${db.sites.filter(s=>s.status!=="Clôturé").length}</div><div class="stat-note">Sites suivis</div></article><article class="stat-card"><div class="stat-label">Alertes de stock</div><div class="stat-value">${low.length}</div><div class="stat-note">Sous le seuil minimum</div></article></div><div class="panel-grid"><section class="panel"><div class="panel-head"><h3>Alertes de stock</h3><span class="tag ${low.length?"low":"good"}">${low.length} alerte(s)</span></div>${low.length?low.slice(0,6).map(m=>`<div class="list-row"><div><strong>${esc(m.name)}</strong><span class="muted">${esc(m.category)} · Seuil : ${m.threshold}</span></div><span class="tag low">${m.quantity} ${esc(m.unit)}</span></div>`).join(""):'<div class="empty-state">Aucune alerte de stock pour le moment.</div>'}</section><section class="panel"><h3>Derniers mouvements</h3>${db.movements.slice(-5).reverse().map(m=>`<div class="list-row"><div><strong>${esc(m.type)} · ${esc(m.materialName)}</strong><span class="muted">${esc(m.location)} · ${date(m.date)}</span></div><span class="kpi">${m.quantity}</span></div>`).join("")||'<div class="empty-state">Aucun mouvement enregistré.</div>'}</section></div>`}
@@ -31,26 +33,29 @@ function openVoucherForm(type){
   $("#receiptFields").hidden=!isReceipt;
   $("#standardVoucherFields").hidden=isReceipt;
   $("#standardVoucherExtra").hidden=isReceipt;
-  $("#voucherExistingMaterial").innerHTML='<option value="">＋ Nouveau matériel à enregistrer</option>'+db.materials.map(m=>`<option value="${m.id}">${esc(m.ref)} — ${esc(m.name)} (stock : ${m.quantity} ${esc(m.unit)})</option>`).join("");
-  $("#voucherMaterial").innerHTML=db.materials.map(m=>`<option value="${m.id}">${esc(m.ref)} — ${esc(m.name)} (stock : ${m.quantity} ${esc(m.unit)})</option>`).join("");
-  $("#voucherSite").innerHTML='<option value="Magasin central">Magasin central</option>'+db.sites.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join("");
+  $("#voucherExistingMaterial").innerHTML='<option value="">＋ Nouveau matériel à enregistrer</option>'+db.materials.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.ref)+' — '+esc(m.name)+' (stock total : '+m.quantity+' '+esc(m.unit)+')</option>').join("");
+  $("#voucherMaterial").innerHTML=db.materials.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.ref)+' — '+esc(m.name)+' (magasin : '+stockAt(m,"central")+' '+esc(m.unit)+')</option>').join("");
+  $("#voucherSite").innerHTML='<option value="">Choisir un chantier</option>'+db.sites.filter(s=>s.status!=="Clôturé").map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join("");
+  $("#receiptLocation").innerHTML=locationOptions();
   $("#voucherQuantity").value=1;
-  const syncVoucherLimit=()=>{const selected=db.materials.find(x=>x.id===$("#voucherMaterial").value);$("#voucherQuantity").max=type==="Sortie"?String(Number(selected?.quantity||0)):"";};
+  const syncVoucherLimit=()=>{
+    const selected=db.materials.find(x=>x.id===$("#voucherMaterial").value);
+    const site=$("#voucherSite").value;
+    const loc=type==="Retour"?site:"central";
+    $("#voucherQuantity").max=type==="Sortie"||type==="Retour"?String(stockAt(selected||{} ,loc)): "";
+  };
   $("#voucherMaterial").onchange=syncVoucherLimit;
+  $("#voucherSite").onchange=syncVoucherLimit;
   syncVoucherLimit();
-  $("#voucherSiteLabel").textContent=type==="Sortie"?"Chantier destinataire":"Chantier d'origine";
+  $("#voucherSiteLabel").textContent=type==="Sortie"?"Chantier destinataire (transfert depuis le magasin)":"Chantier d'origine (retour vers le magasin)";
   $("#purchaseDate").value=new Date().toISOString().slice(0,10);
-  $("#purchaseUnitPrice").value="";
-  $("#purchaseTotal").value="";
+  $("#purchaseUnitPrice").value="";$("#purchaseTotal").value="";
   $("#voucherExistingMaterial").value="";
-  $("#receiptMaterialName").value="";
-  $("#receiptCategory").value="Maçonnerie";
-  $("#receiptType").value="equipment";
-  $("#receiptUnit").value="pièce";
-  $("#receiptThreshold").value=db.threshold;
-  $("#receiptLocation").value="Magasin central";
-  $("#purchaseSupplier").value="";
-  $("#purchaseInvoice").value="";
+  $("#newReceiptMaterialFields").hidden=false;
+  $("#receiptMaterialName").value="";$("#receiptCategory").value="Maçonnerie";
+  $("#receiptType").value="equipment";$("#receiptUnit").value="pièce";
+  $("#receiptThreshold").value=db.threshold;$("#receiptLocation").value="central";
+  $("#purchaseSupplier").value="";$("#purchaseInvoice").value="";
   $("#voucherExistingMaterial").onchange=()=>{$("#newReceiptMaterialFields").hidden=!!$("#voucherExistingMaterial").value};
   const total=()=>{$("#purchaseTotal").value=(Number($("#voucherQuantity").value||0)*Number($("#purchaseUnitPrice").value||0)).toLocaleString("fr-FR",{maximumFractionDigits:2})};
   $("#voucherQuantity").oninput=total;$("#purchaseUnitPrice").oninput=total;
@@ -60,36 +65,47 @@ function closeVoucher(){ $("#voucherDialog").close() }
 function submitVoucher(e){
   e.preventDefault();
   const type=$("#voucherType").value,quantity=Number($("#voucherQuantity").value);
-  if(!Number.isFinite(quantity)||quantity<=0){alert("Saisissez une quantité valide.");return}
-  let m=null,purchase=null;
+  if(!Number.isFinite(quantity)||quantity<=0){alert("Saisissez une quantité strictement positive.");return}
+  let m=null,purchase=null,source="central",destination="central",sourceBefore=0,sourceAfter=0,destinationBefore=0,destinationAfter=0;
   if(type==="Réception"){
     const existingId=$("#voucherExistingMaterial").value;
-    if(existingId){m=db.materials.find(x=>x.id===existingId)}
+    if(existingId)m=db.materials.find(x=>x.id===existingId);
     else{
       const name=$("#receiptMaterialName").value.trim();
       if(!name){alert("Indiquez la désignation du matériel.");return}
-      m={id:id(),ref:"MAT-"+String(db.materials.length+1).padStart(4,"0"),name,category:$("#receiptCategory").value,type:$("#receiptType").value,quantity:0,unit:$("#receiptUnit").value.trim()||"pièce",threshold:Number($("#receiptThreshold").value)||0,location:"central",purchaseHistory:[]};
+      m={id:id(),ref:"MAT-"+String(db.materials.length+1).padStart(4,"0"),name,category:$("#receiptCategory").value,type:$("#receiptType").value,quantity:0,balances:{},unit:$("#receiptUnit").value.trim()||"pièce",threshold:Number($("#receiptThreshold").value)||0,location:"central",purchaseHistory:[]};
       db.materials.push(m);
     }
+    destination=$("#receiptLocation").value||"central";
     const unitPrice=Number($("#purchaseUnitPrice").value||0);
-    purchase={id:id(),date:$("#purchaseDate").value||new Date().toISOString().slice(0,10),supplier:$("#purchaseSupplier").value.trim(),invoice:$("#purchaseInvoice").value.trim(),quantity,unitPrice,total:quantity*unitPrice,currency:db.currency,storage:$("#receiptLocation").value};
-    m.quantity=Number(m.quantity||0)+quantity;
-    m.location="central";
-    m.purchaseHistory=m.purchaseHistory||[];m.purchaseHistory.push(purchase);
+    purchase={id:id(),date:$("#purchaseDate").value||new Date().toISOString().slice(0,10),supplier:$("#purchaseSupplier").value.trim(),invoice:$("#purchaseInvoice").value.trim(),quantity,unitPrice,total:quantity*unitPrice,currency:db.currency,storage:locationName(destination)};
+    destinationBefore=stockAt(m,destination);setStock(m,destination,destinationBefore+quantity);destinationAfter=stockAt(m,destination);
+    m.location=destination;m.purchaseHistory=m.purchaseHistory||[];m.purchaseHistory.push(purchase);
     db.purchases=db.purchases||[];db.purchases.push({...purchase,materialId:m.id,materialName:m.name,materialRef:m.ref,category:m.category});
   }else{
     m=db.materials.find(x=>x.id===$("#voucherMaterial").value);
     if(!m){alert("Choisissez un matériel.");return}
-    if(type==="Sortie"&&quantity>Number(m.quantity)){alert("Stock insuffisant : "+m.name+" dispose de "+Number(m.quantity)+" "+m.unit+". Bon non créé.");return}
-    if(type==="Sortie")m.quantity=Number(m.quantity)-quantity;else m.quantity=Number(m.quantity)+quantity;
+    const site=$("#voucherSite").value;
+    if(!site||!db.sites.some(x=>x.id===site)){alert("Choisissez un chantier valide.");return}
+    if(type==="Sortie"){source="central";destination=site}
+    else if(type==="Retour"){source=site;destination="central"}
+    else{alert("Ce type de bon n'est pas disponible.");return}
+    sourceBefore=stockAt(m,source);
+    if(quantity>sourceBefore){alert("Stock insuffisant à "+locationName(source)+" : "+m.name+" dispose de "+sourceBefore+" "+m.unit+". Aucun bon n'a été créé.");return}
+    destinationBefore=stockAt(m,destination);
+    setStock(m,source,sourceBefore-quantity);
+    setStock(m,destination,destinationBefore+quantity);
+    sourceAfter=stockAt(m,source);destinationAfter=stockAt(m,destination);
   }
   db.documents=db.documents||[];
-  const stockAfter=Number(m.quantity||0);
-  const stockBefore=type==="Réception"?stockAfter-quantity:stockAfter+(type==="Sortie"?quantity:-quantity);
-  const d={id:id(),ref:"BON-"+type.toUpperCase().slice(0,3)+"-"+String(db.documents.length+1).padStart(4,"0"),date:new Date().toISOString(),type,materialId:m.id,materialRef:m.ref,materialName:m.name,category:m.category,quantity,unit:m.unit,site:type==="Réception"?$("#receiptLocation").value:$("#voucherSite").value,recipient:$("#voucherRecipient").value.trim(),note:$("#voucherNote").value.trim(),purchase,stockBefore,stockAfter,status:"validé"};
+  const d={id:id(),ref:"BON-"+type.toUpperCase().slice(0,3)+"-"+String(db.documents.length+1).padStart(4,"0"),date:new Date().toISOString(),type,operation:type==="Sortie"?"transfert_sortant":type==="Retour"?"retour_magasin":"réception",materialId:m.id,materialRef:m.ref,materialName:m.name,category:m.category,quantity,unit:m.unit,site:locationName(type==="Réception"?destination:type==="Sortie"?destination:source),source:locationName(source),destination:locationName(destination),recipient:$("#voucherRecipient").value.trim(),note:$("#voucherNote").value.trim(),purchase,stockBefore:type==="Réception"?destinationBefore:sourceBefore,stockAfter:type==="Réception"?destinationAfter:sourceAfter,destinationStockBefore,destinationStockAfter,status:"validé"};
   if(type==="Réception"){d.supplier=purchase.supplier;d.invoice=purchase.invoice;d.purchaseDate=purchase.date;d.unitPrice=purchase.unitPrice;d.totalPurchase=purchase.total}
   db.documents.push(d);
-  db.movements.push({id:id(),documentId:d.id,documentRef:d.ref,date:d.date,type:type.toLowerCase(),materialId:m.id,materialName:m.name,quantity,stockBefore,stockAfter,location:d.site,note:"Document "+d.ref+(purchase?" · Fournisseur : "+purchase.supplier:""),status:"validé"});
+  const base={documentId:d.id,documentRef:d.ref,date:d.date,materialId:m.id,materialName:m.name,quantity,note:"Document "+d.ref,status:"validé"};
+  if(type==="Sortie"||type==="Retour"){
+    db.movements.push({...base,id:id(),type:"transfert_sortant",location:locationName(source),source,destination,stockBefore:sourceBefore,stockAfter:sourceAfter});
+    db.movements.push({...base,id:id(),type:"transfert_entrant",location:locationName(destination),source,destination,stockBefore:destinationBefore,stockAfter:destinationAfter});
+  }else db.movements.push({...base,id:id(),type:"réception",location:locationName(destination),source:"fournisseur",destination,stockBefore:destinationBefore,stockAfter:destinationAfter,note:"Document "+d.ref+" · Fournisseur : "+purchase.supplier});
   save();closeVoucher();render();printVoucher(d);
 }
 function maintenancePage(el){el.innerHTML=`<div class="welcome"><div><h2>Maintenance et réparations</h2><p>Consignez les pannes, interventions et coûts de réparation.</p></div><button class="button primary" data-action="add-maintenance">＋ Déclarer une intervention</button></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Matériel</th><th>Problème / intervention</th><th>Coût</th><th>Statut</th></tr></thead><tbody>${db.maintenance.slice().reverse().map(m=>`<tr><td>${date(m.date)}</td><td>${esc(m.materialName)}</td><td>${esc(m.description)}</td><td>${money(m.cost)}</td><td><span class="tag">${esc(m.status)}</span></td></tr>`).join("")||'<tr><td colspan="5" class="empty-state">Aucune intervention enregistrée.</td></tr>'}</tbody></table></div>`}
@@ -201,7 +217,22 @@ async function resetStaffPassword(uid){
 function settingsPage(el){el.innerHTML=`<div class="welcome"><div><h2>Paramètres de l'application</h2><p>Personnalisez les informations de base de KS BTP.</p></div><button class="button primary" data-action="save-settings">Enregistrer</button></div><div class="panel settings-grid"><label>Nom de l'entreprise<input id="companySetting" value="${esc(db.company)}"></label><label>Devise<select id="currencySetting">${["GNF","CFA","EUR","USD"].map(c=>`<option ${db.currency===c?"selected":""}>${c}</option>`).join("")}</select></label><label>Seuil d'alerte par défaut<input id="thresholdSetting" type="number" min="0" value="${db.threshold}"></label><label>Langue de l'interface<select disabled><option>Français</option></select></label></div><div class="notice" style="margin-top:16px">Connexion et profils utilisateurs gérés par Firebase. Attention : les matériels, mouvements et bons restent encore enregistrés uniquement sur cet appareil. La synchronisation cloud et les permissions par chantier seront activées dans la prochaine phase.</div>`}
 function openItem(item){$("#itemForm").reset();$("#itemId").value=item?.id||"";$("#dialogTitle").textContent=item?"Modifier le matériel":"Ajouter un matériel";$("#itemName").value=item?.name||"";$("#itemCategory").value=item?.category||"Maçonnerie";$("#itemType").value=item?.type||"equipment";$("#itemQuantity").value=item?.quantity??0;$("#itemUnit").value=item?.unit||"pièce";$("#itemThreshold").value=item?.threshold??db.threshold;$("#itemLocation").innerHTML='<option value="central">Magasin central</option>'+db.sites.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");$("#itemLocation").value=item?.location||"central";$("#itemDialog").showModal()}
 function closeItem(){$("#itemDialog").close()}
-function addMovement(){if(!db.materials.length){alert("Ajoutez d'abord un matériel.");return}const materialId=prompt("ID du matériel :\n"+db.materials.map(m=>m.id+" — "+m.name).join("\n"));const m=db.materials.find(x=>x.id===materialId);if(!m)return;const type=prompt("Type : entrée, sortie, retour ou consommation","sortie");if(!["entrée","sortie","retour","consommation"].includes(type))return;const qty=Number(prompt("Quantité", "1"));if(!Number.isFinite(qty)||qty<=0)return;if((type==="sortie"||type==="consommation")&&qty>Number(m.quantity)){alert("Stock insuffisant.");return}const site=prompt("Chantier ou origine (nom)","Magasin central")||"Non précisé";if(type==="entrée"||type==="retour")m.quantity=Number(m.quantity)+qty;else m.quantity=Number(m.quantity)-qty;db.movements.push({id:id(),date:new Date().toISOString(),type,materialId:m.id,materialName:m.name,quantity:qty,location:site,note:""});save();render()}
+function addMovement(){
+  if(!db.materials.length){alert("Ajoutez d'abord un matériel.");return}
+  const materialId=prompt("ID du matériel :\n"+db.materials.map(m=>m.id+" — "+m.name).join("\n"));
+  const m=db.materials.find(x=>x.id===materialId);if(!m)return;
+  const type=prompt("Type d'opération : consommation ou entrée d'ajustement","consommation");
+  if(!["entrée","consommation"].includes(type))return;
+  const qty=Number(prompt("Quantité","1"));if(!Number.isFinite(qty)||qty<=0)return;
+  const choices=["central",...db.sites.map(x=>x.id)];
+  const loc=prompt("Emplacement : central ou ID du chantier\n"+db.sites.map(x=>x.id+" — "+x.name).join("\n"),"central")||"central";
+  if(!choices.includes(loc)){alert("Emplacement inconnu.");return}
+  const before=stockAt(m,loc);
+  if(type==="consommation"&&qty>before){alert("Stock insuffisant à "+locationName(loc)+".");return}
+  setStock(m,loc,type==="entrée"?before+qty:before-qty);
+  db.movements.push({id:id(),date:new Date().toISOString(),type,materialId:m.id,materialName:m.name,quantity:qty,location:locationName(loc),stockBefore:before,stockAfter:stockAt(m,loc),note:type==="consommation"?"Consommation enregistrée":"Entrée d'ajustement — à justifier"});
+  save();render();
+}
 function exportCsv(){const rows=[["Référence","Désignation","Catégorie","Type","Quantité","Unité","Emplacement"],...db.materials.map(m=>[m.ref,m.name,m.category,m.type,m.quantity,m.unit,m.location])];const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\n");download("ks-btp-materiels.csv",csv,"text/csv;charset=utf-8")}
 function download(name,data,type){const a=document.createElement("a"),url=URL.createObjectURL(new Blob([data],{type}));a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
 document.addEventListener("click",e=>{const nav=e.target.closest(".nav-link[data-page]");if(!nav)return;e.preventDefault();go(nav.dataset.page)},true);
