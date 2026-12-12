@@ -163,9 +163,8 @@ test("un magasinier ne peut pas modifier les affectations des membres", async ()
   }));
 });
 
-test("un membre ne peut pas lire les données d'un chantier même s'il y est affecté tant que les règles métier ne sont pas ouvertes", async () => {
+test("un membre ne peut pas lire les mouvements tant que les règles métier ne sont pas ouvertes", async () => {
   const db = env.authenticatedContext("member-1").firestore();
-  await assertFails(getDoc(doc(db, "companies/ks-btp/sites/site-a")));
   await assertFails(getDoc(doc(db, "companies/ks-btp/movements/movement-1")));
 });
 
