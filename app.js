@@ -5,13 +5,14 @@ let db=load();
 let currentPage="dashboard";
 let userProfiles=[];
 const $=s=>document.querySelector(s);
-function load(){try{return {...initial,...JSON.parse(localStorage.getItem(KEY)||"{}")}}catch{return {...initial}}}
+function load(){try{const data={...initial,...JSON.parse(localStorage.getItem(KEY)||"{}")};(data.materials||[]).forEach(m=>{if(!m.balances||typeof m.balances!=="object"){const key=m.location&&m.location!=="central"&&data.sites.some(x=>x.id===m.location)?m.location:"central";m.balances={[key]:Number(m.quantity)||0}}m.quantity=Object.values(m.balances).reduce((n,v)=>n+(Number(v)||0),0)});return data}catch{return {...initial}}}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function money(v){return new Intl.NumberFormat("fr-FR",{maximumFractionDigits:2}).format(Number(v)||0)+" "+db.currency}
 function date(v){return new Date(v).toLocaleDateString("fr-FR")}
 function id(){return "K"+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase()}
-function stockAt(item,location){return (Number(item.quantity)||0)}
+function stockAt(item,location){return Number(item.balances?.[location]||0)}
+function setStock(item,location,quantity){item.balances=item.balances||{central:Number(item.quantity)||0};item.balances[location]=Math.max(0,Number(quantity)||0);item.quantity=Object.values(item.balances).reduce((n,v)=>n+(Number(v)||0),0)}
 function totalStock(){return db.materials.reduce((s,m)=>s+Number(m.quantity||0),0)}
 function go(page){currentPage=page;document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$("#pageTitle").textContent=({dashboard:"Tableau de bord",materials:"Gestion des matériels",sites:"Gestion des chantiers",movements:"Mouvements de stock",maintenance:"Maintenance",reports:"Rapports",settings:"Paramètres",documents:"Bons de stock",users:"Gestion des utilisateurs"})[page];render();$("#sidebar").classList.remove("open")}
 function render(){const target=$("#pageContent");({dashboard:dashboard,materials:materialsPage,sites:sitesPage,movements:movementsPage,documents:documentsPage,maintenance:maintenancePage,reports:reportsPage,settings:settingsPage,users:usersPage}[currentPage]||dashboard)(target)}
