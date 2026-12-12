@@ -29,6 +29,7 @@
         <button class="nav-link" data-page="materials">▤ <span>Matériels</span></button>
         <button class="nav-link" data-page="sites">⌂ <span>Chantiers</span></button>
         <button class="nav-link" data-page="suppliers">♧ <span>Fournisseurs</span></button>
+        <button class="nav-link" data-page="purchaseOrders">▤ <span>Commandes</span></button>
         <button class="nav-link" data-page="movements">⇄ <span>Mouvements</span></button>
         <button class="nav-link" data-page="documents">▣ <span>Bons de stock</span></button>
         <button class="nav-link" data-page="maintenance">🔧 <span>Maintenance</span></button>
@@ -105,6 +106,19 @@
       <div class="dialog-actions"><button type="button" class="button secondary" id="cancelVoucher">Annuler</button><button type="submit" class="button primary">Valider et imprimer le bon</button></div>
     </form>
   </dialog>
+  <dialog id="purchaseOrderDialog" class="dialog"><form id="purchaseOrderForm">
+    <div class="dialog-heading"><div><p class="eyebrow">APPROVISIONNEMENT</p><h2>Nouvelle commande fournisseur</h2></div><button type="button" class="icon-button" id="closePurchaseOrder">×</button></div>
+    <div class="form-grid"><label>Fournisseur<select id="poSupplier" required></select></label><label>Date de commande<input id="poDate" type="date" required></label><label>Date prévue<input id="poExpectedDate" type="date"></label><label>Matériel<select id="poMaterial" required></select></label><label>Quantité<input id="poQuantity" type="number" min="0.01" step="0.01" required></label><label>Prix unitaire<input id="poUnitPrice" type="number" min="0.01" step="0.01" required></label><label>Montant calculé<input id="poTotal" readonly></label><label>Lieu de réception<select id="poDestination"><option value="central">Magasin central</option></select></label></div>
+    <label>Observations<textarea id="poNote" rows="3" maxlength="500"></textarea></label><p class="muted">Le brouillon ne modifie pas le stock. Le stock évolue uniquement lors d’une réception validée.</p>
+    <div class="dialog-actions"><button type="button" class="button secondary" id="cancelPurchaseOrder">Annuler</button><button type="submit" class="button primary">Enregistrer le brouillon</button></div>
+  </form></dialog>
+  <dialog id="poReceiptDialog" class="dialog"><form id="purchaseOrderReceiptForm">
+    <div class="dialog-heading"><div><p class="eyebrow">RÉCEPTION FOURNISSEUR</p><h2 id="poReceiptHeading">Réceptionner une commande</h2></div><button type="button" class="icon-button" id="closePoReceipt">×</button></div>
+    <input type="hidden" id="poReceiptId"><label>Quantité restant à recevoir<input id="poReceiptRemaining" readonly></label><label>Quantité réellement reçue<input id="poReceiptQuantity" type="number" min="0.01" step="0.01" required></label>
+    <div class="form-grid"><label>Date de réception<input id="poReceiptDate" type="date" required></label><label>Facture / bon de livraison<input id="poReceiptInvoice" maxlength="100"></label></div>
+    <p class="muted">Seule la quantité reçue est ajoutée au stock et valorisée au CUMP. Le reliquat reste ouvert en cas de livraison partielle.</p>
+    <div class="dialog-actions"><button type="button" class="button secondary" id="cancelPoReceipt">Annuler</button><button type="submit" class="button primary">Valider la réception</button></div>
+  </form></dialog>
   <dialog id="supplierDialog" class="dialog">
     <form id="supplierForm">
       <div class="dialog-heading"><div><p class="eyebrow">PARTENAIRE COMMERCIAL</p><h2 id="supplierDialogTitle">Ajouter un fournisseur</h2></div><button type="button" class="icon-button" id="closeSupplier" aria-label="Fermer">×</button></div>
