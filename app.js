@@ -68,6 +68,7 @@ function openPurchaseOrderForm(){
 }
 function updatePurchaseOrderTotal(){$("#poTotal").value=money(Number($("#poQuantity").value||0)*Number($("#poUnitPrice").value||0))}
 function submitPurchaseOrder(e){
+ if(!ksRequire("add-purchase-order"))return;
  e.preventDefault();db.purchaseOrders=db.purchaseOrders||[];const supplier=db.suppliers.find(s=>s.id===$("#poSupplier").value&&s.status!=="Inactif"),material=db.materials.find(m=>m.id===$("#poMaterial").value),quantity=Number($("#poQuantity").value),unitPrice=Number($("#poUnitPrice").value);
  if(!supplier||!material){alert("Sélectionnez un fournisseur actif et un matériel valide.");return}if(!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitPrice)||unitPrice<=0){alert("La quantité et le prix unitaire doivent être supérieurs à zéro.");return}
  const order={id:id(),ref:"CMD-"+String(db.purchaseOrders.length+1).padStart(5,"0"),date:$("#poDate").value||new Date().toISOString().slice(0,10),expectedDate:$("#poExpectedDate").value||"",supplierId:supplier.id,supplierName:supplier.name,materialId:material.id,materialRef:material.ref,materialName:material.name,unit:material.unit,quantity:quantity,receivedQuantity:0,unitPrice:unitPrice,total:quantity*unitPrice,currency:db.currency,destination:$("#poDestination").value||"central",note:$("#poNote").value.trim(),status:"Brouillon",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),receipts:[]};
@@ -97,6 +98,7 @@ function rejectPurchaseOrder(orderId){
 function cancelPurchaseOrder(orderId){const o=db.purchaseOrders.find(x=>x.id===orderId);if(!o||!["Brouillon","À approuver","Commandée"].includes(o.status))return;if(Number(o.receivedQuantity||0)>0){alert("Cette commande a déjà une réception partielle. Ne l’annulez pas automatiquement : traitez le reliquat avec le fournisseur.");return}if(!confirm("Annuler la commande "+o.ref+" ?"))return;o.status="Annulée";o.cancelledAt=new Date().toISOString();save();render()}
 function openPurchaseOrderReceipt(orderId){const o=db.purchaseOrders.find(x=>x.id===orderId);if(!o||!["Commandée","Partiellement reçue"].includes(o.status))return;const rem=Number(o.quantity)-Number(o.receivedQuantity||0);if(rem<=0)return;$("#poReceiptId").value=o.id;$("#poReceiptHeading").textContent="Réception de "+o.ref+" — "+o.materialName;$("#poReceiptRemaining").value=rem+" "+o.unit;$("#poReceiptQuantity").max=rem;$("#poReceiptQuantity").value=rem;$("#poReceiptDate").value=new Date().toISOString().slice(0,10);$("#poReceiptInvoice").value="";$("#poReceiptDialog").showModal()}
 function submitPurchaseOrderReceipt(e){
+ if(!ksRequire("receive-purchase-order"))return;
  e.preventDefault();const o=db.purchaseOrders.find(x=>x.id===$("#poReceiptId").value);if(!o||!["Commandée","Partiellement reçue"].includes(o.status)){alert("Commande introuvable ou non réceptionnable.");return}
  const qty=Number($("#poReceiptQuantity").value),rem=Number(o.quantity)-Number(o.receivedQuantity||0);if(!Number.isFinite(qty)||qty<=0||qty>rem){alert("La quantité reçue doit être positive et ne pas dépasser le reliquat de "+rem+".");return}
  const m=db.materials.find(x=>x.id===o.materialId);if(!m){alert("Matériel introuvable. Aucune réception effectuée.");return}
@@ -190,6 +192,7 @@ function openSupplierInvoiceForm(){
  $("#siDate").value=new Date().toISOString().slice(0,10);$("#supplierInvoiceDialog").showModal();
 }
 function submitSupplierInvoice(e){
+ if(!ksRequire("add-supplier-invoice"))return;
  e.preventDefault();db.supplierInvoices=db.supplierInvoices||[];
  const supplier=db.suppliers.find(s=>s.id===$("#siSupplier").value),number=$("#siNumber").value.trim(),amount=Number($("#siAmount").value);
  if(!supplier||!number||!Number.isFinite(amount)||amount<=0){alert("Fournisseur, numéro et montant valide obligatoires.");return}
@@ -218,6 +221,7 @@ function openSupplierPayment(invoiceId){
  $("#spInvoiceId").value=i.id;$("#spInvoiceLabel").value=i.number+" — "+i.supplierName;$("#spRemaining").value=money(remaining);$("#spAmount").max=remaining;$("#spAmount").value=remaining;$("#spDate").value=new Date().toISOString().slice(0,10);$("#supplierPaymentDialog").showModal();
 }
 function submitSupplierPayment(e){
+ if(!ksRequire("pay-supplier-invoice"))return;
  e.preventDefault();const i=db.supplierInvoices.find(x=>x.id===$("#spInvoiceId").value);if(!i)return;
  if(i.workflowStatus!=="Approuvée"){alert("Paiement refusé : facture non approuvée.");return}const amount=Number($("#spAmount").value),remaining=Number(i.amount)-Number(i.paidAmount||0);
  if(!Number.isFinite(amount)||amount<=0||amount>remaining){alert("Le paiement doit être positif et inférieur ou égal au solde de "+money(remaining)+".");return}
