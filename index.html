@@ -30,6 +30,7 @@
         <button class="nav-link" data-page="sites">⌂ <span>Chantiers</span></button>
         <button class="nav-link" data-page="suppliers">♧ <span>Fournisseurs</span></button>
         <button class="nav-link" data-page="purchaseOrders">▤ <span>Commandes</span></button>
+        <button class="nav-link" data-page="supplierInvoices">▧ <span>Factures & règlements</span></button>
         <button class="nav-link" data-page="movements">⇄ <span>Mouvements</span></button>
         <button class="nav-link" data-page="documents">▣ <span>Bons de stock</span></button>
         <button class="nav-link" data-page="maintenance">🔧 <span>Maintenance</span></button>
@@ -119,7 +120,11 @@
     <p class="muted">Seule la quantité reçue est ajoutée au stock et valorisée au CUMP. Le reliquat reste ouvert en cas de livraison partielle.</p>
     <div class="dialog-actions"><button type="button" class="button secondary" id="cancelPoReceipt">Annuler</button><button type="submit" class="button primary">Valider la réception</button></div>
   </form></dialog>
-  <dialog id="supplierDialog" class="dialog">
+  
+<dialog id="supplierInvoiceDialog" class="dialog"><form id="supplierInvoiceForm"><div class="dialog-heading"><h2>Enregistrer une facture fournisseur</h2><button type="button" class="icon-button" id="closeSupplierInvoice">×</button></div><label>Fournisseur<select id="siSupplier" required></select></label><div class="form-grid"><label>Numéro de facture<input id="siNumber" maxlength="100" required></label><label>Montant total (GNF)<input id="siAmount" type="number" min="1" step="1" required></label><label>Date de facture<input id="siDate" type="date" required></label><label>Date d'échéance<input id="siDueDate" type="date"></label><label>Référence commande<input id="siOrderRef" maxlength="100"></label></div><label>Observations<textarea id="siNote" rows="2"></textarea></label><p class="muted">L'enregistrement de la facture ne modifie pas le stock.</p><div class="dialog-actions"><button type="button" class="button secondary" id="cancelSupplierInvoice">Annuler</button><button type="submit" class="button primary">Enregistrer</button></div></form></dialog>
+<dialog id="supplierPaymentDialog" class="dialog"><form id="supplierPaymentForm"><div class="dialog-heading"><h2>Règlement fournisseur</h2><button type="button" class="icon-button" id="closeSupplierPayment">×</button></div><label>Facture<input id="spInvoiceLabel" readonly></label><div class="form-grid"><label>Solde restant<input id="spRemaining" readonly></label><label>Montant payé (GNF)<input id="spAmount" type="number" min="1" step="1" required></label><label>Date du paiement<input id="spDate" type="date" required></label><label>Mode de paiement<select id="spMethod"><option>Virement bancaire</option><option>Espèces</option><option>Chèque</option><option>Mobile Money</option><option>Autre</option></select></label></div><input type="hidden" id="spInvoiceId"><label>Référence transaction / reçu<input id="spReference" maxlength="120"></label><label>Observations<textarea id="spNote" rows="2"></textarea></label><div class="dialog-actions"><button type="button" class="button secondary" id="cancelSupplierPayment">Annuler</button><button type="submit" class="button primary">Valider le paiement</button></div></form></dialog>
+
+<dialog id="supplierDialog" class="dialog">
     <form id="supplierForm">
       <div class="dialog-heading"><div><p class="eyebrow">PARTENAIRE COMMERCIAL</p><h2 id="supplierDialogTitle">Ajouter un fournisseur</h2></div><button type="button" class="icon-button" id="closeSupplier" aria-label="Fermer">×</button></div>
       <input type="hidden" id="supplierId">
